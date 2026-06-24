@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DSA301_P3_34147_Zeybek</title>
+  
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  
+  <style>
+    body { 
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+      background: #F0F4F8; 
+      padding: 30px; 
+      color: #1E293B;
+    }
+    
+    h2.dashboard-title {
+      background-color: #1A2E4A;
+      color: #ffffff;
+      padding: 18px 24px;
+      border-radius: 8px;
+      margin-top: 0;
+      margin-bottom: 24px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      border-left: 6px solid #0F6B6B;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #map-container {
+      height: 600px;
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid #CBD5E1;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    }
+
+    .reflection-box {
+      background: #ffffff;
+      border-left: 5px solid #F4721B; 
+      padding: 20px 25px;
+      margin: 20px 0 50px 0;
+      border-radius: 0 8px 8px 0;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+      font-size: 15px;
+      line-height: 1.6;
+      color: #334155;
+    }
+    
+    .reflection-box h3 {
+      margin-top: 0;
+      color: #0F172A;
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div style="background: white; padding: 25px 30px; border-radius: 8px; margin-bottom: 30px; box-shadow: 0 4px 14px rgba(0,0,0,0.05); border-top: 6px solid #F4721B; text-align: center;">
+    <h1 style="margin: 0; color: #1A2E4A; font-size: 28px; letter-spacing: 1px;">DSA 301: Project 3</h1>
+    <h2 style="margin: 10px 0 0 0; color: #0F6B6B; font-size: 20px; font-weight: 600;">Kerem Zeybek — 34147</h2>
+  </div>
+
+  <div id="fallback-upload" style="display: none; background: #FFF8F1; padding: 20px; border-left: 5px solid #F4721B; margin-bottom: 30px;">
+    <h3 style="margin-top: 0; color: #92400E;"> Bypassing Browser Security</h3>
+    <p>Because you opened this locally, the browser blocked the Excel file. Please select <strong>NYC-5April2016-TaxiTrips.xlsx</strong> from the extracted ZIP folder to load the maps.</p>
+    <input type="file" id="excel-upload" accept=".xlsx">
+  </div>
+
+  <h2 class="dashboard-title">
+    <span></span> Task 1: Graticule Sketches
+  </h2>
+  
+  <div class="reflection-box" style="border-left-color: #1A2E4A; margin-bottom: 40px;">
+    <h3>Web Mercator vs. Albers Equal-Area Conic</h3>
+    <img src="task1-graticules.jpeg" alt="Task 1 Graticule Sketches" style="max-width: 100%; height: auto; border: 1px solid #CBD5E1; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+  </div>
+
+  <div style="margin-top: 25px;">
+    <h3 style="margin-top: 0; color: #0F172A; font-size: 18px; margin-bottom: 10px;"> Part C: Projection Selection</h3>
+    
+    <p style="margin-bottom: 15px;"><strong>Interactive Web Map (Taxi Density Heatmap) — <em>Use Web Mercator:</em></strong><br>
+      We use Web Mercator because every major provider (OSM, Google, Mapbox) already uses it. 
+      Changing it would break standard mapping tools. Plus, it keeps street angles looking normal, which is exactly what users expect when looking at a city map. 
+      It slightly exaggerates the size of things at this latitude, but for a heatmap, we only care about visual patterns, not exact square mileage.
+    </p>
+
+    <p style="margin-bottom: 15px;"><strong>Printed Choropleth (Density per km²) — <em>Use Albers Equal-Area Conic:</em></strong><br>
+      If you are mapping data per square kilometer, the map's area must be mathematically correct. 
+      Mercator stretches northern areas more than southern ones, which ruins the visual color comparison. 
+      Albers fixes this by keeping all areas perfectly proportional, making your density map equal sized.
+    </p>
+
+    <p style="font-size: 14px; color: #475569; border-top: 1px solid #E2E8F0; padding-top: 12px;">
+      <strong>Conclusion:</strong> Yes, the choice changes because the maps have totally different jobs: the web map needs accurate shapes for navigation, while the printed map needs accurate areas for honest data comparison.
+    </p>
+
+    <div style="margin-top: 30px; border-top: 1px solid #E2E8F0; padding-top: 20px;">
+      <h3 style="margin-top: 0; color: #0F172A; font-size: 18px; margin-bottom: 10px;"> Part D: Projection Identification</h3>
+      
+      <p style="margin-bottom: 15px;"><strong>Fig 3 — Projection A: Cylindrical & Conformal (Mercator)</strong><br>
+        It’s a cylindrical projection because the grid is perfectly rectangular—the lines are straight, parallel and equally spaced. 
+        The size of the circles are changing as you move toward the poles, they get bigger but stay perfectly round. <br>   
+        <strong>Key clues:</strong> Straight grid lines + circles that stay round but get bigger near the poles.
+      </p>
+
+      <p style="margin-bottom: 0;"><strong>Fig 4 — Projection B: Conic & Equal-Area (Albers)</strong><br>
+        This is a conic projection because the vertical lines fan out toward the top, and the horizontal lines curve. 
+        If you look at the circles across different latitudes, they all remain the exact same size, proving the map preserves true area. 
+        However, to keep the size accurate, the shapes get slightly stretched into ovals.<br>
+        <strong>Key clues:</strong> Fanning vertical lines + curved horizontal lines + circles that keep the same area but stretch slightly.
+      </p>
+    </div>
+  </div>
+
+  <h2 class="dashboard-title" style="margin-top: 40px;">
+    <span></span> Task 2: Label Placement
+  </h2>
+  
+  <div id="map-container"></div>
+  
+  <div class="reflection-box">
+    <h3> Part C: Placement Algorithm Analysis</h3>
+    
+    <p style="margin-bottom: 15px;"><strong>C1. Zoom Level Observation:</strong><br> 
+      At zoom level 14, the top-10 labels don't overlap because map gives the algorithm plenty of room to place them perfectly. 
+      But at zoom 12, since the map shrinked, points cluster together, yet the text size stays the same. Especially 5. labels position shifts a lot.
+      The algorithm tries shifting labels to the lower priortiy positions and drawing leader lines to fix this.
+      We can use label suppression and dynamic font scaling to have a better visualisation at lower zoom levels.
+      Label suppression can be used to hide lower-ranked labels until the user zooms in, 
+      and apply dynamic font scaling to slightly shrink the text so the bounding boxes don't crash into each other.
+    </p>
+
+    <p><strong>C2. Figure-Ground Relationship:</strong><br>
+      The "figure-ground" concept is simply about making our data pop against the crowded OpenStreetMap background.
+      Since the base map is already packed with street names, our labels can easily get lost in the noise. 
+      Right now, usage of Halo seperates labels from the background map and pushes our data to the front. 
+      To make this hierarchy even stronger, we should use a bolder, larger font or increase the Halo thickness to overpower the background text.
+      Changing the font to a heavier weight and adding a stronger white halo with a subtle drop shadow will make our labels pop more. 
+      Additionally, using high-contrast colors against the faded map colors instantly shows the user exactly where to look.
+    </p>
+  </div>
+
+  <h2 class="dashboard-title" style="margin-top: 40px;">
+    <span></span> Task 3: Kernel Density Estimation
+  </h2>
+
+  <div style="background: white; padding: 18px 24px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); display: flex; gap: 30px; align-items: center; flex-wrap: wrap; border: 1px solid #CBD5E1;">
+    <div>
+      <strong style="color: #1A2E4A; font-size: 13px;">Kernel Bandwidth (Radius): </strong>
+      <input type="range" id="radius-slider" min="5" max="60" step="5" value="15" style="vertical-align: middle; margin: 0 10px;">
+      <span id="radius-val" style="font-family: monospace; color: #0F6B6B; font-weight: 600;">15px ≈ 570m at zoom 12</span>
+    </div>
+
+    <div>
+      <strong style="color: #1A2E4A; font-size: 13px;">Time Filter: </strong>
+      <select id="time-filter" style="padding: 6px 12px; border-radius: 6px; border: 1px solid #CBD5E1; font-family: inherit; color: #1E293B; cursor: pointer;">
+        <option value="all">All Day</option>
+        <option value="morning">🌅 Morning (07:00 - 09:59)</option>
+        <option value="midday">☀️ Midday (12:00 - 14:59)</option>
+        <option value="evening">🌙 Evening (18:00 - 21:59)</option>
+      </select>
+    </div>
+
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px;">
+      <strong style="color: #1A2E4A; font-size: 13px;">Active Trips: </strong>
+      <span id="trip-count-val" style="font-family: monospace; background: #0F6B6B; color: white; padding: 4px 10px; border-radius: 6px; font-size: 14px; font-weight: bold;">Loading...</span>
+    </div>
+  </div>
+  
+  <div id="kde-map" style="height: 600px; width: 100%; border-radius: 8px; border: 1px solid #ccc; box-shadow: 0 4px 10px rgba(0,0,0,0.1);"></div>
+  
+  <div class="reflection-box" style="border-left-color: #006994;">
+    <h3> Part B & C: Heatmap Analysis</h3>
+    
+    <p style="margin-bottom: 15px;"><strong>Part B (Optimal Bandwidth):</strong><br> 
+      A radius of 15px provides the optimal kernel bandwidth for this dataset. 
+      At 20px, the map suffers from over-smoothing, causing the entirety of Midtown Manhattan to merge into a single red blob. 
+      By reducing the bandwidth to 15px, the density surface successfully reveals distinct local hotspots while still maintaining the trend. 
+      This value perfectly balances noise reduction with the preservation of critical spatial details.
+      Using 10px will result a more granular map without over-smoothing, but it also makes the map more noisy and less visually appealing.
+    </p>
+
+    <p style="margin-top: 15px;"><strong>Part C (Temporal Slicing):</strong><br> 
+      During the Morning commute (07:00-09:59), activity is moderately dense but dispersed along major avenues and transit corridors. We can see some density at the NewYork Penn Station. <br>
+      Midday (12:00-14:59) is the least dense time of the day. Trips are scattered across the city. <br>
+      However, the Evening slice (18:00-21:59) reveals concentration of pickups localized squarely in central Midtown, driven by post-work travel, dining, and nightlife. 
+      <br><br>
+      To accurately compare these shifts, the map employs a dynamic intensity ceiling. While the "All Day" view requires a <code>max: 3.5</code> threshold to handle its 6,000+ trips, 
+      dropping the threshold to <code>max: 1.0</code> for the filtered time slices ensures the color gradient remains consistent.
+    </p>
+  </div>
+
+  <script>
+  /* ── 1. Map Initialization ── */
+  const map = L.map('map-container').setView([40.75, -73.97], 12);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(map);
+
+  const markersLayer = L.layerGroup().addTo(map);
+  const labelsLayer = L.layerGroup().addTo(map);
+  const linesLayer = L.layerGroup().addTo(map);
+
+  /* ── 2. Data Parsing ── */
+  function parseTrips(rawData) {
+    return rawData.map(row => ({
+      lat: row.pickup_latitude / 1e14,
+      lon: row.pickup_longitude / 1e15,
+    })).filter(p =>
+      p.lat > 40.4 && p.lat < 40.95 &&
+      p.lon > -74.3 && p.lon < -73.5
+    );
+  }
+
+  /* ── 3. Grid Clustering ── */
+  function clusterToGrid(points, cellSize = 0.01) {
+    const grid = new Map();
+    points.forEach(p => {
+      const cellLat = Math.floor(p.lat / cellSize) * cellSize;
+      const cellLon = Math.floor(p.lon / cellSize) * cellSize;
+      const key = `${cellLat},${cellLon}`;
+      
+      const cell = grid.get(key) || { 
+        count: 0, 
+        lat: cellLat + (cellSize / 2), 
+        lon: cellLon + (cellSize / 2) 
+      };
+      
+      cell.count++;
+      grid.set(key, cell);
+    });
+    
+    return [...grid.values()].sort((a, b) => b.count - a.count).slice(0, 10);
+  }
+
+  /* ── 4. Geocoding Helpers ── */
+  const NYC_NEIGHBORHOODS = [
+    { name: "JFK Airport", lat: 40.645, lon: -73.783 },
+    { name: "LaGuardia Airport", lat: 40.774, lon: -73.873 },
+    { name: "Times Square / Broadway", lat: 40.758, lon: -73.985 },
+    { name: "Midtown Manhattan", lat: 40.750, lon: -73.980 },
+    { name: "Financial District", lat: 40.707, lon: -74.009 },
+    { name: "Upper East Side", lat: 40.773, lon: -73.956 },
+    { name: "Upper West Side", lat: 40.787, lon: -73.975 },
+    { name: "Chelsea / Hudson Yards", lat: 40.750, lon: -74.000 },
+    { name: "Greenwich Village", lat: 40.733, lon: -73.999 },
+    { name: "SoHo / Tribeca", lat: 40.720, lon: -74.002 },
+    { name: "Flatiron / Gramercy", lat: 40.740, lon: -73.988 }
+  ];
+
+  function getNeighborhoodName(lat, lon) {
+    let bestName = "NYC Hotspot";
+    let minDist = Infinity;
+
+    NYC_NEIGHBORHOODS.forEach(hood => {
+      const dist = Math.pow(lat - hood.lat, 2) + Math.pow(lon - hood.lon, 2);
+      if (dist < minDist) {
+        minDist = dist;
+        bestName = hood.name;
+      }
+    });
+
+    return minDist < 0.0015 ? bestName : "NYC Hotspot";
+  }
+
+  /* ── 5. Label Placement Algorithm ── */
+  const POSITIONS = [
+    { id: 1, dx: 10, dy: -20, anchor: 'start' },
+    { id: 2, dx: 10, dy:  18, anchor: 'start' },
+    { id: 3, dx:-10, dy: -20, anchor: 'end' },
+    { id: 4, dx:-10, dy:  18, anchor: 'end' },
+  ];
+
+  let placed = [];
+
+  function overlaps(a, placedBoxes) {
+    return placedBoxes.some(b =>
+      a.x < b.x + b.w && a.x + a.w > b.x &&
+      a.y < b.y + b.h && a.y + a.h > b.y
+    );
+  }
+
+  function placeLabel(markerPx, labelText) {
+    const charWidth = 6.5; 
+    const textWidth = labelText.length * charWidth;
+    const textHeight = 16;
+
+    for (const pos of POSITIONS) {
+      let boxX = markerPx.x + pos.dx;
+      if (pos.anchor === 'end') boxX -= textWidth;
+
+      const bbox = { 
+        x: boxX, 
+        y: markerPx.y + pos.dy - textHeight / 2, 
+        w: textWidth, 
+        h: textHeight 
+      };
+
+      if (!overlaps(bbox, placed)) {
+        placed.push(bbox);
+        return { pos, bbox };
+      }
+    }
+    
+    const fallbackPos = POSITIONS[0];
+    placed.push({
+      x: markerPx.x + fallbackPos.dx,
+      y: markerPx.y + fallbackPos.dy - textHeight / 2,
+      w: textWidth,
+      h: textHeight
+    });
+    return { pos: fallbackPos };
+  }
+
+  /* ── 6. Main Rendering Logic ── */
+  let topHotspots = [];
+
+  function renderMapLabels(rawData) {
+    const trips = parseTrips(rawData);
+    topHotspots = clusterToGrid(trips);
+    
+    markersLayer.clearLayers();
+    
+    topHotspots.forEach((spot, index) => {
+      const radius = Math.min(15, Math.max(6, spot.count / 10));
+      
+      const spotMarker = L.circleMarker([spot.lat, spot.lon], {
+        radius: radius,
+        color: '#fff',
+        weight: 1.5,
+        fillColor: '#0F6B6B',
+        fillOpacity: 0.8
+      }).addTo(markersLayer);
+
+      const areaName = getNeighborhoodName(spot.lat, spot.lon);
+
+      spotMarker.bindTooltip(
+        `<div style="text-align:center; font-family:'Segoe UI', sans-serif;">
+          <strong style="color:#0F6B6B; font-size:13px;">${index + 1}. ${areaName}</strong><br>
+          <span style="font-size:12px; color:#475569;">${spot.count} trips</span>
+        </div>`, 
+        { direction: 'top', offset: [0, -radius], opacity: 0.95 }
+      );
+    });
+
+    drawLabels();
+  }
+
+  function drawLabels() {
+    labelsLayer.clearLayers();
+    linesLayer.clearLayers();
+    placed = [];
+
+    topHotspots.forEach((spot, index) => {
+      const rank = index + 1;
+      const labelText = `${rank} · ${spot.count} trips`;
+      const latLng = L.latLng(spot.lat, spot.lon);
+      
+      const markerPx = map.latLngToLayerPoint(latLng);
+      const { pos } = placeLabel(markerPx, labelText);
+
+      const haloStyle = `
+        color: #1A2E4A;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        font-weight: 800; 
+        font-size: 12px; 
+        white-space: nowrap; 
+        text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0px 2px 4px rgba(0,0,0,0.4);
+      `;
+
+      const labelIcon = L.divIcon({
+        className: '',
+        html: `<div style="${haloStyle}">${labelText}</div>`,
+        iconAnchor: pos.anchor === 'start' 
+          ? [-pos.dx, -pos.dy + 8] 
+          : [labelText.length * 6.5 - pos.dx, -pos.dy + 8] 
+      });
+
+      L.marker(latLng, { icon: labelIcon }).addTo(labelsLayer);
+
+      if (pos.id !== 1) {
+        const endPx = L.point(markerPx.x + pos.dx, markerPx.y + pos.dy);
+        const endLatLng = map.layerPointToLatLng(endPx);
+        
+        L.polyline([latLng, endLatLng], {
+          color: '#64748B',
+          weight: 1.5,
+          dashArray: '2, 3'
+        }).addTo(linesLayer);
+      }
+    });
+  }
+
+  /* ── 7. UI Controls ── */
+  const zoomIndicator = L.control({ position: 'topright' });
+  zoomIndicator.onAdd = function(map) {
+    this._div = L.DomUtil.create('div', 'zoom-indicator');
+    this._div.style.backgroundColor = 'rgba(255, 255, 255, 0.9)';
+    this._div.style.padding = '6px 12px';
+    this._div.style.borderRadius = '4px';
+    this._div.style.boxShadow = '0 1px 5px rgba(0,0,0,0.3)';
+    this._div.style.fontFamily = "'Segoe UI', sans-serif";
+    this._div.style.fontSize = '12px';
+    this._div.style.fontWeight = '700';
+    this._div.style.color = '#1A2E4A';
+    this._div.style.border = '2px solid rgba(0,0,0,0.2)';
+    this.update();
+    return this._div;
+  };
+  
+  zoomIndicator.update = function() {
+    this._div.innerHTML = `🔍 Zoom: ${map.getZoom()}`;
+  };
+  
+  zoomIndicator.addTo(map);
+
+  map.on('zoomend', function() {
+    zoomIndicator.update();
+    drawLabels();
+  });
+
+  const overlayMaps = {
+    "Hotspot Dots": markersLayer,
+    "Rank Labels": labelsLayer,
+    "Leader Lines": linesLayer
+  };
+
+  L.control.layers(null, overlayMaps, { position: 'topleft', collapsed: false }).addTo(map);
+
+  /* ── 8. Data Loading ── */
+  async function loadExcelData() {
+    try {
+      const response = await fetch('./NYC-5April2016-TaxiTrips.xlsx');
+      if (!response.ok) throw new Error("Local bypass needed");
+      const arrayBuffer = await response.arrayBuffer();
+      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+      const taxiData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+
+      renderMapLabels(taxiData);
+      renderTask3Heatmap(taxiData);
+    } catch (error) {
+      document.getElementById('fallback-upload').style.display = 'block';
+    }
+  }
+
+  document.getElementById('excel-upload').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(event) {
+      const data = new Uint8Array(event.target.result);
+      const workbook = XLSX.read(data, {type: 'array'});
+      const taxiData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+      
+      document.getElementById('fallback-upload').style.display = 'none'; 
+      renderMapLabels(taxiData);
+      renderTask3Heatmap(taxiData);
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  loadExcelData();
+
+  /* ── TASK 3: KERNEL DENSITY ESTIMATION ── */
+  const kdeMap = L.map('kde-map').setView([40.75, -73.97], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 18
+  }).addTo(kdeMap);
+
+  let heatLayer;
+  let allTrips = [];
+
+  function filterByHour(trips, startH, endH) {
+    return trips.filter(t => {
+      let h = 0;
+      const rawTime = t.pickup_datetime;
+      
+      if (typeof rawTime === 'number') {
+        h = Math.floor((rawTime % 1) * 24);
+      } else {
+        const timeStr = String(rawTime || '');
+        if (timeStr.includes('AM') || timeStr.includes('PM')) {
+          const [time, modifier] = timeStr.split(' ');
+          let [hour] = time.split(':');
+          h = parseInt(hour, 10);
+          if (modifier === 'PM' && h < 12) h += 12;
+          if (modifier === 'AM' && h === 12) h = 0;
+        } else {
+          h = new Date(rawTime).getHours();
+        }
+      }
+      return h >= startH && h <= endH;
+    });
+  }
+
+  function renderTask3Heatmap(rawData) {
+    allTrips = rawData.map(row => {
+      let lat = Number(String(row.pickup_latitude || '').replace(/,/g, ''));
+      let lon = Number(String(row.pickup_longitude || '').replace(/,/g, ''));
+      
+      while (lat > 90 || lat < -90) lat /= 10;
+      while (lon > 180 || lon < -180) lon /= 10;
+
+      return {
+        lat: lat,
+        lon: lon,
+        pickup_datetime: row.pickup_datetime
+      };
+    }).filter(p => p.lat > 40.4 && p.lat < 40.95 && p.lon > -74.3 && p.lon < -73.5);
+
+    drawHeatmap(allTrips);
+  }
+
+  function drawHeatmap(trips) {
+    if (heatLayer) kdeMap.removeLayer(heatLayer);
+
+    document.getElementById('trip-count-val').textContent = trips.length.toLocaleString();
+
+    const heatData = trips.map(t => [t.lat, t.lon, 1]);
+    const slider = document.getElementById('radius-slider');
+    
+    let dynamicMax = 3.5; 
+    if (trips.length < 3000) dynamicMax = 1.0; 
+
+    heatLayer = L.heatLayer(heatData, {
+      radius:  +slider.value,
+      blur:    15,
+      maxZoom: 18,
+      max: dynamicMax,               
+      gradient: {
+        0.0: '#001F4E',
+        0.3: '#006994',
+        0.5: '#F7C948',
+        0.8: '#F4721B',
+        1.0: '#B22222'
+      }
+    }).addTo(kdeMap);
+  }
+
+  /* ── KDE Map UI Controls ── */
+  const slider = document.getElementById('radius-slider');
+  const timeDropdown = document.getElementById('time-filter');
+
+  function updateVisuals() {
+    let filteredTrips = allTrips;
+    if (timeDropdown.value === 'morning') filteredTrips = filterByHour(allTrips, 7, 9);
+    if (timeDropdown.value === 'midday') filteredTrips = filterByHour(allTrips, 12, 14);
+    if (timeDropdown.value === 'evening') filteredTrips = filterByHour(allTrips, 18, 21);
+    
+    drawHeatmap(filteredTrips);
+  }
+
+  function updateSliderText() {
+    const currentZoom = kdeMap.getZoom();
+    const zoomFactor = Math.pow(2, 12 - currentZoom);
+    const meters = (+slider.value * 38 * zoomFactor).toFixed(0);
+
+    document.getElementById('radius-val').textContent = `${slider.value}px ≈ ${meters}m at zoom ${currentZoom}`;
+  }
+
+  slider.addEventListener('input', updateSliderText);
+  slider.addEventListener('change', updateVisuals);
+  timeDropdown.addEventListener('change', updateVisuals);
+  kdeMap.on('zoomend', updateSliderText);
+
+  const legend = L.control({position: 'bottomright'});
+  legend.onAdd = function() {
+    const div = L.DomUtil.create('div');
+    div.innerHTML = `
+      <div style="background:rgba(255,255,255,0.92);padding:12px 16px;border-radius:8px;font-family:'Segoe UI',sans-serif;font-size:11px;box-shadow:0 2px 8px rgba(0,0,0,0.2); width: 170px;">
+        <div style="font-weight:700;color:#1A2E4A;margin-bottom:8px;font-size:10px;letter-spacing:0.5px;text-transform:uppercase">Pickup Density</div>
+        <div style="display:flex;align-items:center;margin-bottom:6px">
+          <div style="width:100%;height:12px;border-radius:6px;background:linear-gradient(to right,#001F4E,#006994,#F7C948,#F4721B,#B22222)"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:#64748B;font-weight:600; margin-bottom: 8px;">
+          <span>~0 trips</span><span>High Density</span>
+        </div>
+        <div style="font-size:8px; color:#64748B; line-height:1.3; border-top: 1px solid #E2E8F0; padding-top: 6px;">
+          *Scale estimated via overlapping 15px kernels. Intensity ceiling uses a dynamic maxima (max=3.5 for All Day; max=1.0 for time slices) to preserve visual contrast.
+        </div>
+      </div>`;
+    return div;
+  };
+  legend.addTo(kdeMap);
+
+  const kdeZoomIndicator = L.control({ position: 'topright' });
+  kdeZoomIndicator.onAdd = function() {
+    this._div = L.DomUtil.create('div', 'zoom-indicator');
+    this._div.style.backgroundColor = 'rgba(255, 255, 255, 0.9)';
+    this._div.style.padding = '6px 12px';
+    this._div.style.borderRadius = '4px';
+    this._div.style.boxShadow = '0 1px 5px rgba(0,0,0,0.3)';
+    this._div.style.fontFamily = "'Segoe UI', sans-serif";
+    this._div.style.fontSize = '12px';
+    this._div.style.fontWeight = '700';
+    this._div.style.color = '#1A2E4A';
+    this._div.style.border = '2px solid rgba(0,0,0,0.2)';
+    this.update();
+    return this._div;
+  };
+
+  kdeZoomIndicator.update = function() {
+    this._div.innerHTML = `🔍 Zoom: ${kdeMap.getZoom()}`; 
+  };
+
+  kdeZoomIndicator.addTo(kdeMap);
+
+  kdeMap.on('zoomend', function() {
+    kdeZoomIndicator.update();
+  });
+  </script>
+</body>
+</html>
